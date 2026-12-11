@@ -133,8 +133,20 @@ const d0=Math.max(0,Math.floor(v.t0)),d1=Math.min(N,Math.ceil(v.t1));
 for(let i=d0;i<d1;i++){const ev=evAt(i);const lab=sp>20?String(fmt(i,{day:'numeric'})):sp>2?fmt(i,{weekday:'short',day:'numeric'}):fmt(i,{weekday:'long',month:'long',day:'numeric'});seg(i,i+1,250,336,ev?ev.c:`hsl(${HUE[monthOf(i)]} 60% 60% / .22)`,'day:'+i,lab,sp>20?20:22,ev?'#fff':null)}
 if(sp<=7.5){for(let i=d0;i<d1;i++)for(let h=0;h<24;h++){const ang=TAU/(sp*24);const lab=ang*208>60||(ang*208>30&&h%3===0)?hl(h):'';seg(i+h/24,i+(h+1)/24,176,242,null,'day:'+i,lab,17,h<6||h>=20?'#e9ecf5':'#3b2f0a',h<6||h>=20?'n':'d')}}
 else o+='<circle r="209" class="faint"/>';
-all().forEach(e=>{const cs=Math.max(e.s,v.t0),ce=Math.min(e.e,v.t1);if(ce<=cs)return;seg(e.s,e.e,480,502,e.c,(e.e-e.s>1?'week:'+weekOf(e.s):'day:'+Math.floor(e.s)));const am=(A(cs)+A(ce))/2,x=530*Math.sin(am),y=-530*Math.cos(am);t+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="24" font-weight="600" fill="${e.c}" text-anchor="${Math.abs(x)<60?'middle':x>0?'start':'end'}" dominant-baseline="central">${esc(e.t)}</text>`});
-const evs=inView(cur);
+// event labels: remember where each one goes, so they don't overlap
+const placed=[];
+all().forEach(e=>{
+const cs=Math.max(e.s,v.t0),ce=Math.min(e.e,v.t1);
+if(ce<=cs)return;
+seg(e.s,e.e,480,502,e.c,(e.e-e.s>1?'week:'+weekOf(e.s):'day:'+Math.floor(e.s)));
+const am=(A(cs)+A(ce))/2,x=530*Math.sin(am);
+let y=-530*Math.cos(am);
+const side=Math.abs(x)<60?'middle':x>0?'start':'end';
+// if another label on the same side is too close, move this one away from the center
+while(placed.some(p=>p.side===side&&Math.abs(p.y-y)<28&&Math.abs(p.x-x)<220))y+=y>=0?28:-28;
+placed.push({x,y,side});
+t+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="24" font-weight="600" fill="${e.c}" text-anchor="${side}" dominant-baseline="central">${esc(e.t)}</text>`;
+});const evs=inView(cur);
 const big=cur.lv==='year'?'2027':cur.lv==='month'?fmt(range(cur).s,{month:'long'}):name(cur);
 const sub=cur.lv==='year'?'Tap a month, week or day':cur.lv==='month'?'2027  ·  tap to zoom out':cur.lv==='week'?'Week '+(cur.n+1)+'  ·  tap to zoom out':(evs[0]?evs[0].t:'Nothing planned');
 o+=`<circle r="166" class="ctr" data-go="up"/>`;
