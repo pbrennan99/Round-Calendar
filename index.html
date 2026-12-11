@@ -76,6 +76,8 @@ form button{grid-column:1/-1;border:0;border-radius:10px;background:var(--acc);c
 <label class="full">Title<input id="ft" required maxlength="40" placeholder="e.g. Flight to Madrid"></label>
 <label>Start<input id="fs" type="date" required min="2027-01-01" max="2027-12-31"></label>
 <label>End (optional)<input id="fe" type="date" min="2027-01-01" max="2027-12-31"></label>
+<label>Start time (optional)<input id="fst" type="time"></label>
+<label>End time (optional)<input id="fet" type="time"></label>
 <label class="full">Color<select id="fc"><option value="#0f9d76">Green</option><option value="#7a3ff2">Purple</option><option value="#e0157a">Magenta</option><option value="#f29a00">Gold</option><option value="#2156d9">Blue</option><option value="#d93a2b">Red</option></select></label>
 <button type="submit">Add to calendar</button>
 </form>
@@ -173,9 +175,19 @@ e.preventDefault();
 const t=document.getElementById('ft').value.trim(),s=document.getElementById('fs').value,en=document.getElementById('fe').value||s,c=document.getElementById('fc').value;
 if(!t||!s)return;
 const si=Math.max(0,Math.min(N-1,ix(s))),ei=Math.max(si+1,Math.min(N,ix(en)+1));
-mine.push({t,s:si,e:ei,c});save();
+// read the two time boxes ("" if empty)
+const st=document.getElementById('fst').value,et=document.getElementById('fet').value;
+// turn "19:30" into a part of a day (19.5 / 24)
+const tf=v=>{const p=v.split(':').map(Number);return (p[0]+p[1]/60)/24};
+let a=si,b=ei;
+if(st){
+a=si+tf(st);
+b=et?ix(en)+tf(et):a+1/24;
+if(b<=a)b=a+1/24;
+}
+mine.push({t,s:a,e:b,c});save();
 e.target.reset();
-go(ei-si>1?{lv:'week',n:weekOf(si)}:{lv:'day',n:si});
+go(b-a>1?{lv:'week',n:weekOf(a)}:{lv:'day',n:Math.floor(a)});
 });
 panel();draw();
 }
