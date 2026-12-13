@@ -12,7 +12,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -53,11 +53,12 @@ h3{font-size:17px;margin:0 0 8px}
 .evs .go{flex:1;text-align:left;border:0;background:none;cursor:pointer;padding:8px 0;min-height:44px}
 .evs small{display:block;color:var(--mute);font-size:14px}
 .evs .del,.evs .ed{border:0;background:none;cursor:pointer;width:44px;height:44px;border-radius:8px;color:var(--mute);font-size:20px}
+.evs .enote{display:block;font-size:14px;margin-top:4px;white-space:pre-wrap}
 .empty{color:var(--mute);margin:0}
 form{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 form .full{grid-column:1/-1}
-form input,form select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;width:100%}
+form input,form select,form textarea{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;width:100%}
 form button{grid-column:1/-1;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;min-height:46px;cursor:pointer}
 .note{font-size:13px;color:var(--mute);margin:0}
 #zoomout{border:1px solid var(--line);background:none;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;justify-self:start}
@@ -89,6 +90,7 @@ form button{grid-column:1/-1;border:0;border-radius:10px;background:var(--acc);c
 <label>Start time (optional)<input id="fst" type="time"></label>
 <label>End time (optional)<input id="fet" type="time"></label>
 <label class="full">Color<select id="fc"><option value="#0f9d76">Green</option><option value="#7a3ff2">Purple</option><option value="#e0157a">Magenta</option><option value="#f29a00">Gold</option><option value="#2156d9">Blue</option><option value="#d93a2b">Red</option></select></label>
+<label class="full">Notes (optional)<textarea id="fn" rows="3" maxlength="1000"></textarea></label>
 <button type="submit" id="fsub">Add to calendar</button>
 <button type="button" id="fcancel" hidden>Cancel editing</button>
 </form>
@@ -122,7 +124,7 @@ async function load(){
 const {data,error}=await db.from('events').select('*');
 if(error){console.error(error);return}
 // rename the database columns to the short names the calendar uses
-mine=data.map(r=>({id:r.id,t:r.title,s:r.start_day,e:r.end_day,c:r.color}));
+mine=data.map(r=>({id:r.id,t:r.title,s:r.start_day,e:r.end_day,c:r.color,n:r.notes}));
 panel();draw();
 }
 const all=()=>SAMPLE.concat(mine).sort((a,b)=>a.s-b.s);
@@ -195,7 +197,7 @@ crumbs.querySelectorAll('button').forEach(b=>b.onclick=()=>go(chain[+b.dataset.i
 document.getElementById('vtitle').textContent=full(cur);
 document.getElementById('zoomout').hidden=cur.lv==='year';
 const evs=inView(cur);
-evl.innerHTML=evs.length?evs.map(e=>{const mi=mine.indexOf(e);const when=e.e-e.s>1?fmt(e.s,{month:'short',day:'numeric'})+' – '+fmt(e.e-1,{month:'short',day:'numeric'}):fmt(e.s,{weekday:'short',month:'short',day:'numeric'});return `<li><span class="dot" style="background:${esc(e.c)}"></span><button type="button" class="go" data-s="${e.s}" data-e="${e.e}">${esc(e.t)}<small>${esc(when)}</small></button>${mi>=0?`<button type="button" class="ed" data-m="${mi}" aria-label="Edit ${esc(e.t)}">✎</button><button type="button" class="del" data-m="${mi}" aria-label="Delete ${esc(e.t)}">×</button>`:''}</li>`}).join(''):'<li style="background:none;padding:0"><p class="empty">Nothing planned here yet.</p></li>';
+evl.innerHTML=evs.length?evs.map(e=>{const mi=mine.indexOf(e);const when=e.e-e.s>1?fmt(e.s,{month:'short',day:'numeric'})+' – '+fmt(e.e-1,{month:'short',day:'numeric'}):fmt(e.s,{weekday:'short',month:'short',day:'numeric'});return `<li><span class="dot" style="background:${esc(e.c)}"></span><button type="button" class="go" data-s="${e.s}" data-e="${e.e}">${esc(e.t)}<small>${esc(when)}</small>${e.n?`<span class="enote">${esc(e.n)}</span>`:''}</button>${mi>=0?`<button type="button" class="ed" data-m="${mi}" aria-label="Edit ${esc(e.t)}">✎</button><button type="button" class="del" data-m="${mi}" aria-label="Delete ${esc(e.t)}">×</button>`:''}</li>`}).join(''):'<li style="background:none;padding:0"><p class="empty">Nothing planned here yet.</p></li>';
 evl.querySelectorAll('.go').forEach(b=>b.onclick=()=>{const s=+b.dataset.s,e=+b.dataset.e;go(e-s>1?{lv:'week',n:weekOf(s)}:{lv:'day',n:Math.floor(s)})});
 evl.querySelectorAll('.del').forEach(b=>b.onclick=async()=>{
 const ev=mine[+b.dataset.m];
@@ -226,6 +228,7 @@ document.getElementById('fe').value=timed?ds(ev.e):ds(ev.e-1);
 document.getElementById('fst').value=timed?ts(ev.s):'';
 document.getElementById('fet').value=timed?ts(ev.e):'';
 document.getElementById('fc').value=ev.c;
+document.getElementById('fn').value=ev.n||'';
 document.getElementById('fsub').textContent='Save changes';
 document.getElementById('fcancel').hidden=false;
 document.getElementById('ft').focus();
@@ -253,10 +256,11 @@ a=si+tf(st);
 b=et?ix(en)+tf(et):a+1/24;
 if(b<=a)b=a+1/24;
 }
-const row={title:t,start_day:a,end_day:b,color:c};
+const n=document.getElementById('fn').value.trim();
+const row={title:t,start_day:a,end_day:b,color:c,notes:n||null};
 // editing an existing event, or adding a new one?
 const req=editId?db.from('events').update(row).eq('id',editId):db.from('events').insert(row);
-if(!editId)mine.push({t,s:a,e:b,c});
+if(!editId)mine.push({t,s:a,e:b,c,n});
 req.then(({error})=>{if(error)console.error(error);load()});
 stopEdit();
 go(b-a>1?{lv:'week',n:weekOf(a)}:{lv:'day',n:Math.floor(a)});
