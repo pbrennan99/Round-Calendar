@@ -63,6 +63,16 @@ form button{grid-column:1/-1;border:0;border-radius:10px;background:var(--acc);c
 #zoomout{border:1px solid var(--line);background:none;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;justify-self:start}
 </style>
 <aside>
+<section id="login">
+<h3>Log in to see your events</h3>
+<form id="lf">
+<label class="full">Email<input id="le" type="email" required autocomplete="email"></label>
+<label class="full">Password<input id="lp" type="password" required autocomplete="current-password"></label>
+<button type="submit">Log in</button>
+</form>
+<p class="note" id="lmsg"></p>
+</section>
+<p class="note" id="who" hidden><span id="wname"></span> <button type="button" id="logout">Log out</button></p>
 <div class="crumbs" id="crumbs"></div>
 <h2 id="vtitle">2027</h2>
 <button id="zoomout" type="button">Zoom out</button>
@@ -81,10 +91,12 @@ form button{grid-column:1/-1;border:0;border-radius:10px;background:var(--acc);c
 <label class="full">Color<select id="fc"><option value="#0f9d76">Green</option><option value="#7a3ff2">Purple</option><option value="#e0157a">Magenta</option><option value="#f29a00">Gold</option><option value="#2156d9">Blue</option><option value="#d93a2b">Red</option></select></label>
 <button type="submit">Add to calendar</button>
 </form>
-<p class="note">Your three dates are built in. Events you add are saved in this browser only.</p>
+<p class="note">Events you add are saved to your database, so they show on every device where you log in.</p>
 </section>
 </aside>
 </main>
+<!-- the Supabase library: lets the page talk to your database -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script>
 {
 const Y=2027,N=365,TAU=Math.PI*2;
@@ -102,9 +114,20 @@ const SAMPLE=[
 {t:'My birthday',s:ix('2027-06-06'),e:ix('2027-06-07'),c:'#f29a00'},
 {t:'Birthday dinner',s:ix('2027-06-06')+19/24,e:ix('2027-06-06')+22/24,c:'#7a3ff2'},
 {t:'Trip to London',s:ix('2027-07-04'),e:ix('2027-07-05'),c:'#2156d9'}];
+// ===== DATABASE =====
+// paste your own Project URL and anon (or publishable) key here
+const SB_URL='https://wizfsyvsgzydwbzfrxao.supabase.co';
+const SB_KEY='sb_publishable_UMc8dwvmX83n5zosfCvTAQ_dkLI1Jpp';
+const db=supabase.createClient(SB_URL,SB_KEY);
 let mine=[];
-try{mine=JSON.parse(localStorage.getItem('roundcal.events')||'[]')}catch(e){mine=[]}
-const save=()=>{try{localStorage.setItem('roundcal.events',JSON.stringify(mine))}catch(e){}};
+// load my events from the database, then redraw the calendar
+async function load(){
+const {data,error}=await db.from('events').select('*');
+if(error){console.error(error);return}
+// rename the database columns to the short names the calendar uses
+mine=data.map(r=>({id:r.id,t:r.title,s:r.start_day,e:r.end_day,c:r.color}));
+panel();draw();
+}
 const all=()=>SAMPLE.concat(mine).sort((a,b)=>a.s-b.s);
 const range=c=>c.lv==='year'?{s:0,e:N}:c.lv==='month'?months[c.n]:c.lv==='week'?weeks[c.n]:{s:c.n,e:c.n+1};
 const parent=c=>c.lv==='day'?{lv:'week',n:weekOf(c.n)}:c.lv==='week'?{lv:'month',n:monthOf(Math.min(N-1,weeks[c.n].s+3))}:{lv:'year'};
@@ -146,7 +169,8 @@ const side=Math.abs(x)<60?'middle':x>0?'start':'end';
 while(placed.some(p=>p.side===side&&Math.abs(p.y-y)<28&&Math.abs(p.x-x)<220))y+=y>=0?28:-28;
 placed.push({x,y,side});
 t+=`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="24" font-weight="600" fill="${e.c}" text-anchor="${side}" dominant-baseline="central">${esc(e.t)}</text>`;
-});const evs=inView(cur);
+});
+const evs=inView(cur);
 const big=cur.lv==='year'?'2027':cur.lv==='month'?fmt(range(cur).s,{month:'long'}):name(cur);
 const sub=cur.lv==='year'?'Tap a month, week or day':cur.lv==='month'?'2027  ·  tap to zoom out':cur.lv==='week'?'Week '+(cur.n+1)+'  ·  tap to zoom out':(evs[0]?evs[0].t:'Nothing planned');
 o+=`<circle r="166" class="ctr" data-go="up"/>`;
@@ -176,7 +200,12 @@ document.getElementById('zoomout').hidden=cur.lv==='year';
 const evs=inView(cur);
 evl.innerHTML=evs.length?evs.map(e=>{const mi=mine.indexOf(e);const when=e.e-e.s>1?fmt(e.s,{month:'short',day:'numeric'})+' – '+fmt(e.e-1,{month:'short',day:'numeric'}):fmt(e.s,{weekday:'short',month:'short',day:'numeric'});return `<li><span class="dot" style="background:${esc(e.c)}"></span><button type="button" class="go" data-s="${e.s}" data-e="${e.e}">${esc(e.t)}<small>${esc(when)}</small></button>${mi>=0?`<button type="button" class="del" data-m="${mi}" aria-label="Delete ${esc(e.t)}">×</button>`:''}</li>`}).join(''):'<li style="background:none;padding:0"><p class="empty">Nothing planned here yet.</p></li>';
 evl.querySelectorAll('.go').forEach(b=>b.onclick=()=>{const s=+b.dataset.s,e=+b.dataset.e;go(e-s>1?{lv:'week',n:weekOf(s)}:{lv:'day',n:Math.floor(s)})});
-evl.querySelectorAll('.del').forEach(b=>b.onclick=()=>{mine.splice(+b.dataset.m,1);save();panel();draw()});
+evl.querySelectorAll('.del').forEach(b=>b.onclick=async()=>{
+const ev=mine[+b.dataset.m];
+const {error}=await db.from('events').delete().eq('id',ev.id);
+if(error)console.error(error);
+load();
+});
 }
 
 svg.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;const [a,b]=g.dataset.go.split(':');if(a==='up')return up();const c={lv:a,n:+b};const r=range(c),cr=range(cur);if(r.s===cr.s&&r.e===cr.e&&a===cur.lv)return;go(c)});
@@ -197,9 +226,25 @@ a=si+tf(st);
 b=et?ix(en)+tf(et):a+1/24;
 if(b<=a)b=a+1/24;
 }
-mine.push({t,s:a,e:b,c});save();
+mine.push({t,s:a,e:b,c});
+db.from('events').insert({title:t,start_day:a,end_day:b,color:c}).then(({error})=>{if(error)console.error(error);load()});
 e.target.reset();
 go(b-a>1?{lv:'week',n:weekOf(a)}:{lv:'day',n:Math.floor(a)});
+});
+// ===== LOGIN =====
+document.getElementById('lf').addEventListener('submit',async e=>{
+e.preventDefault();
+const {error}=await db.auth.signInWithPassword({email:document.getElementById('le').value,password:document.getElementById('lp').value});
+document.getElementById('lmsg').textContent=error?'Login failed: '+error.message:'';
+});
+document.getElementById('logout').onclick=()=>db.auth.signOut();
+// runs when the page opens, and every time you log in or out
+db.auth.onAuthStateChange((event,session)=>{
+const on=!!session;
+document.getElementById('login').hidden=on;
+document.getElementById('who').hidden=!on;
+if(on){document.getElementById('wname').textContent='Logged in as '+session.user.email+'.';setTimeout(load,0)}
+else{mine=[];panel();draw()}
 });
 panel();draw();
 }
