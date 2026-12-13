@@ -109,11 +109,7 @@ const months=[...Array(12)].map((_,m)=>({s:U(m,1),e:m<11?U(m+1,1):N}));
 const weeks=[];for(let k=0,s=-4;s<N;k++,s+=7)weeks.push({s:Math.max(0,s),e:Math.min(N,s+7)});
 const monthOf=i=>months.findIndex(o=>i>=o.s&&i<o.e);
 const weekOf=i=>Math.floor((i+4)/7);
-const SAMPLE=[
-{t:'Carnaval in Rio',s:ix('2027-02-05'),e:ix('2027-02-10')+1,c:'#e0157a'},
-{t:'My birthday',s:ix('2027-06-06'),e:ix('2027-06-07'),c:'#f29a00'},
-{t:'Birthday dinner',s:ix('2027-06-06')+19/24,e:ix('2027-06-06')+22/24,c:'#7a3ff2'},
-{t:'Trip to London',s:ix('2027-07-04'),e:ix('2027-07-05'),c:'#2156d9'}];
+const SAMPLE=[];
 // ===== DATABASE =====
 // paste your own Project URL and anon (or publishable) key here
 const SB_URL='https://wizfsyvsgzydwbzfrxao.supabase.co';
