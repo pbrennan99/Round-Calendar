@@ -52,7 +52,7 @@ h3{font-size:17px;margin:0 0 8px}
 .evs .dot{width:12px;height:12px;border-radius:50%;flex:none}
 .evs .go{flex:1;text-align:left;border:0;background:none;cursor:pointer;padding:8px 0;min-height:44px}
 .evs small{display:block;color:var(--mute);font-size:14px}
-.evs .del{border:0;background:none;cursor:pointer;width:44px;height:44px;border-radius:8px;color:var(--mute);font-size:20px}
+.evs .del,.evs .ed{border:0;background:none;cursor:pointer;width:44px;height:44px;border-radius:8px;color:var(--mute);font-size:20px}
 .empty{color:var(--mute);margin:0}
 form{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
@@ -89,7 +89,8 @@ form button{grid-column:1/-1;border:0;border-radius:10px;background:var(--acc);c
 <label>Start time (optional)<input id="fst" type="time"></label>
 <label>End time (optional)<input id="fet" type="time"></label>
 <label class="full">Color<select id="fc"><option value="#0f9d76">Green</option><option value="#7a3ff2">Purple</option><option value="#e0157a">Magenta</option><option value="#f29a00">Gold</option><option value="#2156d9">Blue</option><option value="#d93a2b">Red</option></select></label>
-<button type="submit">Add to calendar</button>
+<button type="submit" id="fsub">Add to calendar</button>
+<button type="button" id="fcancel" hidden>Cancel editing</button>
 </form>
 <p class="note">Events you add are saved to your database, so they show on every device where you log in.</p>
 </section>
@@ -194,19 +195,49 @@ crumbs.querySelectorAll('button').forEach(b=>b.onclick=()=>go(chain[+b.dataset.i
 document.getElementById('vtitle').textContent=full(cur);
 document.getElementById('zoomout').hidden=cur.lv==='year';
 const evs=inView(cur);
-evl.innerHTML=evs.length?evs.map(e=>{const mi=mine.indexOf(e);const when=e.e-e.s>1?fmt(e.s,{month:'short',day:'numeric'})+' – '+fmt(e.e-1,{month:'short',day:'numeric'}):fmt(e.s,{weekday:'short',month:'short',day:'numeric'});return `<li><span class="dot" style="background:${esc(e.c)}"></span><button type="button" class="go" data-s="${e.s}" data-e="${e.e}">${esc(e.t)}<small>${esc(when)}</small></button>${mi>=0?`<button type="button" class="del" data-m="${mi}" aria-label="Delete ${esc(e.t)}">×</button>`:''}</li>`}).join(''):'<li style="background:none;padding:0"><p class="empty">Nothing planned here yet.</p></li>';
+evl.innerHTML=evs.length?evs.map(e=>{const mi=mine.indexOf(e);const when=e.e-e.s>1?fmt(e.s,{month:'short',day:'numeric'})+' – '+fmt(e.e-1,{month:'short',day:'numeric'}):fmt(e.s,{weekday:'short',month:'short',day:'numeric'});return `<li><span class="dot" style="background:${esc(e.c)}"></span><button type="button" class="go" data-s="${e.s}" data-e="${e.e}">${esc(e.t)}<small>${esc(when)}</small></button>${mi>=0?`<button type="button" class="ed" data-m="${mi}" aria-label="Edit ${esc(e.t)}">✎</button><button type="button" class="del" data-m="${mi}" aria-label="Delete ${esc(e.t)}">×</button>`:''}</li>`}).join(''):'<li style="background:none;padding:0"><p class="empty">Nothing planned here yet.</p></li>';
 evl.querySelectorAll('.go').forEach(b=>b.onclick=()=>{const s=+b.dataset.s,e=+b.dataset.e;go(e-s>1?{lv:'week',n:weekOf(s)}:{lv:'day',n:Math.floor(s)})});
 evl.querySelectorAll('.del').forEach(b=>b.onclick=async()=>{
 const ev=mine[+b.dataset.m];
+if(!confirm('Delete "'+ev.t+'"?'))return;
 const {error}=await db.from('events').delete().eq('id',ev.id);
 if(error)console.error(error);
 load();
 });
+evl.querySelectorAll('.ed').forEach(b=>b.onclick=()=>startEdit(mine[+b.dataset.m]));
 }
 
 svg.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;const [a,b]=g.dataset.go.split(':');if(a==='up')return up();const c={lv:a,n:+b};const r=range(c),cr=range(cur);if(r.s===cr.s&&r.e===cr.e&&a===cur.lv)return;go(c)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')up()});
 document.getElementById('zoomout').onclick=up;
+// ===== EDITING =====
+let editId=null;
+// day number -> "2027-06-06"
+const ds=i=>new Date(Date.UTC(Y,0,1)+Math.floor(i)*864e5).toISOString().slice(0,10);
+// day number -> "19:30" (only the decimal part matters)
+const ts=i=>{const m=Math.round((i-Math.floor(i))*1440);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+// fill the form with an event so you can change it
+function startEdit(ev){
+editId=ev.id;
+const timed=ev.s%1!==0;
+document.getElementById('ft').value=ev.t;
+document.getElementById('fs').value=ds(ev.s);
+document.getElementById('fe').value=timed?ds(ev.e):ds(ev.e-1);
+document.getElementById('fst').value=timed?ts(ev.s):'';
+document.getElementById('fet').value=timed?ts(ev.e):'';
+document.getElementById('fc').value=ev.c;
+document.getElementById('fsub').textContent='Save changes';
+document.getElementById('fcancel').hidden=false;
+document.getElementById('ft').focus();
+}
+// put the form back to "add" mode
+function stopEdit(){
+editId=null;
+document.getElementById('add').reset();
+document.getElementById('fsub').textContent='Add to calendar';
+document.getElementById('fcancel').hidden=true;
+}
+document.getElementById('fcancel').onclick=stopEdit;
 document.getElementById('add').addEventListener('submit',e=>{
 e.preventDefault();
 const t=document.getElementById('ft').value.trim(),s=document.getElementById('fs').value,en=document.getElementById('fe').value||s,c=document.getElementById('fc').value;
@@ -222,9 +253,12 @@ a=si+tf(st);
 b=et?ix(en)+tf(et):a+1/24;
 if(b<=a)b=a+1/24;
 }
-mine.push({t,s:a,e:b,c});
-db.from('events').insert({title:t,start_day:a,end_day:b,color:c}).then(({error})=>{if(error)console.error(error);load()});
-e.target.reset();
+const row={title:t,start_day:a,end_day:b,color:c};
+// editing an existing event, or adding a new one?
+const req=editId?db.from('events').update(row).eq('id',editId):db.from('events').insert(row);
+if(!editId)mine.push({t,s:a,e:b,c});
+req.then(({error})=>{if(error)console.error(error);load()});
+stopEdit();
 go(b-a>1?{lv:'week',n:weekOf(a)}:{lv:'day',n:Math.floor(a)});
 });
 // ===== LOGIN =====
